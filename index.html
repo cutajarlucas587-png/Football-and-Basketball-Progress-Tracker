@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Skill Ladder</title>
+<script src="https://artifactcdn.diabrowser.engineering/ajax/libs/Chart.js/chart.umd.js"></script>
+<style>
+:root {
+  --bg-deep: #06060e;
+  --bg-card: #0e0e1a;
+  --bg-elevated: #161628;
+  --bg-input: #1a1a30;
+  --accent: #00ff88;
+  --accent-dim: #00cc6a;
+  --accent2: #00b8ff;
+  --accent3: #ff2d6b;
+  --accent4: #a855f7;
+  --text: #eeeef4;
+  --text-mid: #9999bb;
+  --text-dim: #555577;
+  --border: #222244;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --glow-green: 0 0 20px rgba(0,255,136,0.15);
+  --glow-blue: 0 0 20px rgba(0,184,255,0.15);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,system-ui,'Segoe UI',sans-serif;background:var(--bg-deep);color:var(--text);min-height:100dvh;overflow-x:hidden;line-height:1.5}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit;color:var(--text);background:var(--bg-input);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;font-size:0.95rem;outline:none;width:100%;transition:border-color .2s}
+input:focus,select:focus{border-color:var(--accent)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239999bb' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+option{background:var(--bg-card);color:var(--text)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+/* Layout */
+.app{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+.main-content{flex:1;overflow-y:auto;overflow-x:hidden;padding:20px 16px 80px;scroll-behavior:smooth}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,18,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 0 max(8px,env(safe-area-inset-bottom));z-index:100}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 16px;border-radius:12px;transition:all .2s;font-size:0.65rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text-dim)}
+.nav-item.active{color:var(--accent)}
+.nav-item.active svg{filter:drop-shadow(0 0 6px rgba(0,255,136,0.4))}
+.nav-item svg{width:22px;height:22px;transition:all .2s}
+
+/* Onboarding */
+.onboarding{position:fixed;inset:0;background:var(--bg-deep);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.onboarding.hidden{display:none}
+.ob-step{display:none;flex-direction:column;align-items:center;text-align:center;width:100%;max-width:420px;animation:fadeUp .4s ease}
+.ob-step.active{display:flex}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.ob-logo{font-size:2.2rem;font-weight:800;letter-spacing:-1px;margin-bottom:4px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ob-subtitle{color:var(--text-mid);font-size:0.95rem;margin-bottom:40px}
+.ob-title{font-size:1.4rem;font-weight:700;margin-bottom:8px;letter-spacing:-.3px}
+.ob-desc{color:var(--text-mid);font-size:0.88rem;margin-bottom:28px}
+.ob-options{display:grid;gap:10px;width:100%;margin-bottom:28px}
+.ob-option{display:flex;align-items:center;gap:14px;padding:16px 18px;background:var(--bg-card);border:1.5px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .2s;text-align:left}
+.ob-option:hover,.ob-option.selected{border-color:var(--accent);background:rgba(0,255,136,0.04)}
+.ob-option.selected{box-shadow:var(--glow-green)}
+.ob-option-icon{font-size:1.6rem;flex-shrink:0;width:36px;text-align:center}
+.ob-option-label{font-weight:600;font-size:0.95rem}
+.ob-option-sub{color:var(--text-mid);font-size:0.78rem;margin-top:2px}
+.ob-goal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-bottom:28px}
+.ob-goal{padding:14px;background:var(--bg-card);border:1.5px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .2s;text-align:center}
+.ob-goal:hover,.ob-goal.selected{border-color:var(--accent);background:rgba(0,255,136,0.04)}
+.ob-goal.selected{box-shadow:var(--glow-green)}
+.ob-goal-icon{font-size:1.5rem;margin-bottom:4px}
+.ob-goal-label{font-size:0.85rem;font-weight:600}
+.btn-primary{padding:14px 32px;background:var(--accent);color:#000;font-weight:700;font-size:0.95rem;border-radius:50px;letter-spacing:.3px;transition:all .2s;width:100%;max-width:320px}
+.btn-primary:hover{box-shadow:0 0 30px rgba(0,255,136,0.3);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.4;pointer-events:none}
+.btn-secondary{padding:12px 24px;background:var(--bg-elevated);border:1.5px solid var(--border);color:var(--text);font-weight:600;font-size:0.9rem;border-radius:50px;transition:all .2s}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+.ob-steps-indicator{display:flex;gap:8px;margin-bottom:32px}
+.ob-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:all .3s}
+.ob-dot.active{background:var(--accent);box-shadow:0 0 8px rgba(0,255,136,0.4)}
+.ob-dot.done{background:var(--accent-dim)}
+
+/* Screen containers */
+.screen{display:none}
+.screen.active{display:block;animation:fadeUp .3s ease}
+
+/* Dashboard */
+.dash-header{margin-bottom:24px}
+.dash-greeting{font-size:0.85rem;color:var(--text-mid);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.dash-name{font-size:1.7rem;font-weight:800;letter-spacing:-.5px}
+.level-card{background:linear-gradient(135deg,#0a1a2e,#0a2a1a);border:1px solid rgba(0,255,136,0.15);border-radius:var(--radius);padding:20px;margin-bottom:16px;position:relative;overflow:hidden}
+.level-card::before{content:'';position:absolute;top:-50%;right:-30%;width:200px;height:200px;background:radial-gradient(circle,rgba(0,255,136,0.06),transparent 70%);pointer-events:none}
+.level-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.level-badge{display:flex;align-items:center;gap:10px}
+.level-num{font-size:2rem;font-weight:900;color:var(--accent);line-height:1}
+.level-label{font-size:0.75rem;color:var(--text-mid);text-transform:uppercase;letter-spacing:1px}
+.streak-badge{display:flex;align-items:center;gap:6px;background:rgba(255,45,107,0.1);border:1px solid rgba(255,45,107,0.2);border-radius:50px;padding:6px 14px;font-size:0.82rem;font-weight:700;color:var(--accent3)}
+.xp-bar-wrap{margin-top:4px}
+.xp-info{display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-mid);margin-bottom:6px}
+.xp-bar{height:8px;background:var(--bg-deep);border-radius:4px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width .6s cubic-bezier(.4,0,.2,1);position:relative}
+.xp-fill::after{content:'';position:absolute;top:0;right:0;width:20px;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3));border-radius:4px}
+
+/* Stats row */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;text-align:center}
+.stat-value{font-size:1.4rem;font-weight:800;color:var(--accent)}
+.stat-value.blue{color:var(--accent2)}
+.stat-value.pink{color:var(--accent3)}
+.stat-label{font-size:0.68rem;color:var(--text-mid);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+
+/* Today's Challenge */
+.challenge-card{background:linear-gradient(135deg,#1a0a2e,#0a1a2e);border:1px solid rgba(168,85,247,0.2);border-radius:var(--radius);padding:18px;margin-bottom:20px;position:relative;overflow:hidden}
+.challenge-card::before{content:'';position:absolute;top:-40%;left:-20%;width:160px;height:160px;background:radial-gradient(circle,rgba(168,85,247,0.08),transparent 70%);pointer-events:none}
+.challenge-tag{display:inline-flex;align-items:center;gap:5px;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--accent4);margin-bottom:8px}
+.challenge-name{font-size:1.1rem;font-weight:700;margin-bottom:4px}
+.challenge-desc{font-size:0.82rem;color:var(--text-mid);margin-bottom:12px}
+.challenge-meta{display:flex;gap:16px;font-size:0.78rem;color:var(--text-mid)}
+.challenge-meta span{display:flex;align-items:center;gap:4px}
+.challenge-xp{color:var(--accent)!important;font-weight:700}
+
+/* Daily plan */
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.section-title{font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.section-link{font-size:0.8rem;color:var(--accent);font-weight:600}
+.drill-list{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.drill-item{display:flex;align-items:center;gap:12px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;transition:all .2s;cursor:pointer}
+.drill-item:hover{border-color:var(--accent);transform:translateX(2px)}
+.drill-item.completed{opacity:.5;border-color:var(--accent-dim)}
+.drill-item.completed .drill-check{background:var(--accent);border-color:var(--accent)}
+.drill-item.completed .drill-check::after{content:'✓';color:#000;font-size:0.7rem;font-weight:900}
+.drill-check{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.drill-info{flex:1;min-width:0}
+.drill-name{font-weight:600;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drill-meta-row{display:flex;gap:10px;font-size:0.72rem;color:var(--text-mid);margin-top:2px}
+.drill-xp-badge{font-size:0.75rem;font-weight:700;color:var(--accent);background:rgba(0,255,136,0.08);padding:4px 10px;border-radius:50px;flex-shrink:0}
+.diff-dots{display:flex;gap:3px}
+.diff-dot{width:6px;height:6px;border-radius:50%;background:var(--border)}
+.diff-dot.filled{background:var(--accent)}
+
+/* Quote */
+.quote-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:24px;font-style:italic;font-size:0.88rem;color:var(--text-mid);line-height:1.6}
+.quote-author{display:block;font-style:normal;color:var(--accent);font-weight:600;margin-top:8px;font-size:0.8rem}
+
+/* Train screen */
+.category-tabs{display:flex;gap:8px;margin-bottom:20px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.category-tabs::-webkit-scrollbar{display:none}
+.cat-tab{flex-shrink:0;padding:8px 18px;border-radius:50px;font-size:0.8rem;font-weight:600;background:var(--bg-card);border:1px solid var(--border);transition:all .2s;white-space:nowrap}
+.cat-tab.active{background:var(--accent);color:#000;border-color:var(--accent)}
+.drill-grid{display:flex;flex-direction:column;gap:10px}
+.drill-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:all .2s;cursor:pointer}
+.drill-card:hover{border-color:var(--accent2)}
+.drill-card-header{padding:16px;display:flex;justify-content:space-between;align-items:flex-start}
+.drill-card-left{flex:1}
+.drill-card-name{font-weight:700;font-size:0.95rem;margin-bottom:4px}
+.drill-card-target{font-size:0.78rem;color:var(--text-mid)}
+.drill-card-body{padding:0 16px 16px;display:none}
+.drill-card.expanded .drill-card-body{display:block;animation:fadeUp .2s ease}
+.drill-card-instructions{font-size:0.85rem;color:var(--text-mid);line-height:1.6;margin-bottom:14px}
+.drill-card-actions{display:flex;gap:8px}
+.drill-card-actions .btn-primary{padding:10px 20px;font-size:0.82rem;flex:1}
+.pro-badge{display:inline-flex;align-items:center;gap:4px;font-size:0.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--accent4);background:rgba(168,85,247,0.1);border:1px solid rgba(168,85,247,0.2);padding:3px 8px;border-radius:50px;margin-top:6px}
+
+/* Progress screen */
+.chart-container{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px;position:relative}
+.chart-wrap{position:relative;width:100%;height:clamp(180px,30vh,280px)}
+.chart-title{font-size:0.85rem;font-weight:700;margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px}
+.log-form{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:20px}
+.log-form h3{font-size:0.9rem;font-weight:700;margin-bottom:14px;text-transform:uppercase;letter-spacing:.5px}
+.log-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.log-row label{font-size:0.75rem;color:var(--text-mid);display:block;margin-bottom:4px}
+.log-row input{width:100%}
+.log-btn{margin-top:6px}
+
+/* Profile screen */
+.profile-header{text-align:center;margin-bottom:28px}
+.profile-avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;color:#000;margin:0 auto 12px}
+.profile-name{font-size:1.3rem;font-weight:800}
+.profile-sport{font-size:0.82rem;color:var(--text-mid);margin-top:2px;text-transform:capitalize}
+.badges-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
+.badge-item{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 8px;text-align:center;transition:all .2s}
+.badge-item.earned{border-color:var(--accent);background:rgba(0,255,136,0.03)}
+.badge-item.earned .badge-icon{filter:none}
+.badge-icon{font-size:1.8rem;margin-bottom:4px;filter:grayscale(1) brightness(0.4)}
+.badge-label{font-size:0.7rem;font-weight:600;color:var(--text-mid)}
+.badge-item.earned .badge-label{color:var(--text)}
+.leaderboard{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:24px}
+.lb-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:0.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.lb-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.lb-row:last-child{border-bottom:none}
+.lb-rank{font-weight:800;font-size:1rem;width:28px;text-align:center;color:var(--accent)}
+.lb-name{flex:1;font-weight:600;font-size:0.9rem}
+.lb-xp{font-size:0.82rem;color:var(--text-mid)}
+.lb-you{background:rgba(0,255,136,0.04)}
+.settings-section{margin-bottom:20px}
+.settings-title{font-size:0.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.settings-btn{width:100%;padding:12px 16px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:0.88rem;font-weight:600;text-align:left;transition:all .2s;margin-bottom:6px}
+.settings-btn:hover{border-color:var(--accent3);color:var(--accent3)}
+
+/* Drill detail modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:150;display:none;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-sheet{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:520px;max-height:85dvh;overflow-y:auto;padding:24px 20px 40px;animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+.modal-close{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;background:var(--bg-elevated);display:flex;align-items:center;justify-content:center;font-size:1.2rem;color:var(--text-mid)}
+.modal-sheet{position:relative}
+
+/* Completion animation */
+.xp-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:300;font-size:2rem;font-weight:900;color:var(--accent);pointer-events:none;animation:xpPop .8s ease forwards}
+@keyframes xpPop{0%{opacity:0;transform:translate(-50%,-50%) scale(0.5)}30%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}60%{transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+
+/* Level up animation */
+.level-up-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:300;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.level-up-overlay.show{display:flex;animation:fadeUp .4s ease}
+.level-up-text{font-size:3rem;font-weight:900;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.level-up-sub{color:var(--text-mid);font-size:1rem}
+
+/* Responsive */
+@media(min-width:600px){
+  .main-content{padding:24px 32px 80px;max-width:640px;margin:0 auto}
+  .stats-row{grid-template-columns:repeat(3,1fr)}
+  .badges-grid{grid-template-columns:repeat(4,1fr)}
+  .ob-goal-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:900px){
+  .main-content{max-width:800px}
+}
+
+/* Print */
+@media print{
+  .bottom-nav,.onboarding,.modal-overlay{display:none!important}
+  .main-content{overflow:visible;padding:20px}
+  body{background:#fff;color:#000}
+  .level-card,.stat-card,.drill-item,.challenge-card,.chart-container,.badge-item,.leaderboard{border-color:#ccc}
+}
+</style>
+</head>
+<body>
+
+<!-- Onboarding -->
+<div class="onboarding" id="onboarding">
+  <div class="ob-steps-indicator" id="ob-dots"></div>
+
+  <div class="ob-step active" data-step="0">
+    <div class="ob-logo">SKILL LADDER</div>
+    <div class="ob-subtitle">Level up your game</div>
+    <div class="ob-title">Train like a pro. Track like a gamer.</div>
+    <div class="ob-desc">Structured training plans with XP, levels, and challenges to keep you improving every day.</div>
+    <button class="btn-primary" onclick="nextStep()">Get Started</button>
+  </div>
+
+  <div class="ob-step" data-step="1">
+    <div class="ob-title">Pick your sport</div>
+    <div class="ob-desc">Choose the sport you want to train for</div>
+    <div class="ob-options" id="sport-options"></div>
+    <button class="btn-primary" id="btn-step1" disabled onclick="nextStep()">Continue</button>
+  </div>
+
+  <div class="ob-step" data-step="2">
+    <div class="ob-title">What's your position?</div>
+    <div class="ob-desc">We'll tailor drills to your role on the field</div>
+    <div class="ob-options" id="position-options"></div>
+    <button class="btn-primary" id="btn-step2" disabled onclick="nextStep()">Continue</button>
+  </div>
+
+  <div class="ob-step" data-step="3">
+    <div class="ob-title">Your current level?</div>
+    <div class="ob-desc">Be honest — we'll calibrate your training</div>
+    <div class="ob-options" id="level-options"></div>
+    <button class="btn-primary" id="btn-step3" disabled onclick="nextStep()">Continue</button>
+  </div>
+
+  <div class="ob-step" data-step="4">
+    <div class="ob-title">Focus areas</div>
+    <div class="ob-desc">Select one or more goals (optional)</div>
+    <div class="ob-goal-grid" id="goal-options"></div>
+    <button class="btn-primary" onclick="finishOnboarding()">Start Training</button>
+  </div>
+</div>
+
+<!-- Level Up Overlay -->
+<div class="level-up-overlay" id="levelUpOverlay">
+  <div class="level-up-text" id="levelUpText">LEVEL 2</div>
+  <div class="level-up-sub">New drills unlocked!</div>
+  <button class="btn-primary" style="max-width:200px;margin-top:16px" onclick="closeLevelUp()">Let's Go</button>
+</div>
+
+<!-- Drill Modal -->
+<div class="modal-overlay" id="drillModal">
+  <div class="modal-sheet" id="drillModalContent"></div>
+</div>
+
+<!-- App Shell -->
+<div class="app" id="appShell" style="display:none">
+  <div class="main-content" id="mainContent">
+    <div class="screen active" id="screen-dashboard"></div>
+    <div class="screen" id="screen-train"></div>
+    <div class="screen" id="screen-progress"></div>
+    <div class="screen" id="screen-profile"></div>
+  </div>
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Home
+    </button>
+    <button class="nav-item" data-tab="train" onclick="switchTab('train')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Train
+    </button>
+    <button class="nav-item" data-tab="progress" onclick="switchTab('progress')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Progress
+    </button>
+    <button class="nav-item" data-tab="profile" onclick="switchTab('profile')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Profile
+    </button>
+  </nav>
+</div>
+
+<script>
+// ============ DATA ============
+const POSITIONS = {
+  football: [
+    {id:'striker',label:'Striker / Forward',icon:'⚡',sub:'Goal scoring focus'},
+    {id:'winger',label:'Winger',icon:'💨',sub:'Speed & crossing'},
+    {id:'midfielder',label:'Midfielder',icon:'🎯',sub:'Passing & vision'},
+    {id:'defender',label:'Defender',icon:'🛡️',sub:'Tackling & positioning'},
+    {id:'goalkeeper',label:'Goalkeeper',icon:'🧤',sub:'Reflexes & distribution'}
+  ],
+  basketball: [
+    {id:'point_guard',label:'Point Guard',icon:'🧠',sub:'Playmaking & handles'},
+    {id:'shooting_guard',label:'Shooting Guard',icon:'🎯',sub:'Scoring & shooting'},
+    {id:'small_forward',label:'Small Forward',icon:'⚡',sub:'All-around offense'},
+    {id:'power_forward',label:'Power Forward',icon:'💪',sub:'Post play & rebounding'},
+    {id:'center',label:'Center',icon:'🏔️',sub:'Rim protection & finishing'}
+  ]
+};
+
+const LEVELS_DATA = [
+  {id:'beginner',label:'Beginner',icon:'🌱',sub:'Just getting started'},
+  {id:'intermediate',label:'Intermediate',icon:'🔥',sub:'Know the basics'},
+  {id:'advanced',label:'Advanced',icon:'💎',sub:'Ready for elite training'}
+];
+
+const GOALS = [
+  {id:'shooting',label:'Shooting',icon:'🎯'},
+  {id:'dribbling',label:'Dribbling',icon:'⚽'},
+  {id:'speed',label:'Speed',icon:'⚡'},
+  {id:'fitness',label:'Fitness',icon:'💪'},
+  {id:'passing',label:'Passing',icon:'🎯'},
+  {id:'allround',label:'All-Round',icon:'🌟'}
+];
+
+const DRILLS = {
+  football: {
+    shooting: [
+      {id:'fs1',name:'Inside Foot Finish',desc:'Place the ball into corners using your instep from the edge of the box. Focus on accuracy over power.',reps:'20 shots (10 each side)',diff:1,xp:15,positions:['striker','winger','midfielder']},
+      {id:'fs2',name:'Power Drive',desc:'Strike the ball with your laces from 20+ yards. Keep your body over the ball, plant foot beside it.',reps:'15 shots',diff:2,xp:20,positions:['striker','midfielder']},
+      {id:'fs3',name:'Volley Finishing',desc:'Have a partner toss the ball. Strike volleys on the half-turn into the goal. Keep your eye on the ball through contact.',reps:'15 volleys',diff:3,xp:30,positions:['striker','winger']},
+      {id:'fs4',name:'Free Kick Technique',desc:'Practice curling free kicks over a wall from 22 yards. Use the inside of your foot with a whipping motion.',reps:'15 attempts',diff:3,xp:30,positions:['midfielder','striker']},
+      {id:'fs5',name:'One-on-One Finishing',desc:'Simulate breakaway scenarios. Round the keeper or slot into corners with composure.',reps:'10 attempts',diff:2,xp:25,positions:['striker','winger']},
+      {id:'fs6',name:'Header Practice',desc:'Cross delivery from wide positions. Time your run and direct headers at goal.',reps:'15 headers',diff:2,xp:20,positions:['striker','defender']},
+      {id:'fs7',name:'Chip Shot Mastery',desc:'Approach the keeper and lift the ball over them with a delicate chip. Lean back slightly on contact.',reps:'10 attempts',diff:3,xp:35,positions:['striker','midfielder'],pro:'Messi'},
+    ],
+    dribbling: [
+      {id:'fd1',name:'Cone Weave',desc:'Set 8 cones 1m apart. Dribble through using both feet, close ball control. Time yourself.',reps:'10 runs',diff:1,xp:15,positions:['winger','midfielder','striker']},
+      {id:'fd2',name:'Stepover & Go',desc:'Approach a cone, perform a stepover, then accelerate past. Practice on both sides.',reps:'20 reps (10 each side)',diff:2,xp:20,positions:['winger','striker']},
+      {id:'fd3',name:'La Croqueta',desc:'Pass the ball between your feet in a lateral movement to shift past a defender. Keep the ball close.',reps:'15 reps each direction',diff:3,xp:30,positions:['midfielder','winger'],pro:'Iniesta'},
+      {id:'fd4',name:'Elastico',desc:'Push the ball outside with the outer foot, then snap it inside with the instep in one motion.',reps:'10 reps each foot',diff:3,xp:35,positions:['winger','striker'],pro:'Ronaldinho'},
+      {id:'fd5',name:'First Touch Control',desc:'Receive passes from different angles. Cushion the ball and set yourself to play forward in one touch.',reps:'25 reps',diff:1,xp:15,positions:['midfielder','striker','defender']},
+      {id:'fd6',name:'Juggling Circuit',desc:'Juggle the ball using feet, thighs, and head. Try to reach 50 consecutive touches.',reps:'5 min',diff:2,xp:20,positions:['midfielder','winger','striker']},
+      {id:'fd7',name:'Close Dribbling Sprint',desc:'Dribble at speed through a 30m channel keeping the ball within 1m. Messi-style close control at pace.',reps:'8 runs',diff:3,xp:30,positions:['winger','striker','midfielder'],pro:'Messi'},
+    ],
+    passing: [
+      {id:'fp1',name:'Short Pass Accuracy',desc:'Pass against a wall or to a partner. Hit a 1m target zone from 10m. Focus on weight of pass.',reps:'30 passes',diff:1,xp:15,positions:['midfielder','defender']},
+      {id:'fp2',name:'Long Ball Switching',desc:'Play diagonal long balls to switch the play. Hit a 3m target zone from 40m.',reps:'15 attempts',diff:2,xp:25,positions:['midfielder','defender']},
+      {id:'fp3',name:'Through Ball Timing',desc:'Play ground passes through gates (cones) to a running partner. Lead the runner.',reps:'15 through balls',diff:3,xp:30,positions:['midfielder','striker']},
+      {id:'fp4',name:'One-Touch Passing',desc:'Wall passes with a partner. Receive and play first time, alternating feet.',reps:'40 passes (20 each foot)',diff:2,xp:20,positions:['midfielder','striker','winger']},
+      {id:'fp5',name:'Cross Delivery',desc:'Deliver crosses from wide positions into the box. Aim for near post, far post, and cutback zones.',reps:'20 crosses',diff:2,xp:20,positions:['winger','midfielder']},
+      {id:'fp6',name:'Vision Scanning',desc:'Before receiving, check shoulders 3 times. Then play the optimal pass. Build spatial awareness.',reps:'5 min drill',diff:2,xp:25,positions:['midfielder','defender'],pro:'Xavi'},
+    ],
+    fitness: [
+      {id:'ff1',name:'Sprint Intervals',desc:'Sprint 30m, jog back. Focus on explosive acceleration from a standing start.',reps:'10 sprints',diff:2,xp:20,positions:['winger','striker','defender','midfielder','goalkeeper']},
+      {id:'ff2',name:'Agility Ladder',desc:'Quick feet through a ladder pattern. High knees, lateral shuffles, in-out pattern.',reps:'8 patterns × 2 sets',diff:1,xp:15,positions:['winger','striker','defender','midfielder','goalkeeper']},
+      {id:'ff3',name:'Shuttle Runs',desc:'Set cones at 5m, 10m, 15m, 20m. Sprint to each and back. Recovery = work time.',reps:'6 sets',diff:3,xp:30,positions:['midfielder','defender','winger']},
+      {id:'ff4',name:'Box Jumps',desc:'Jump onto a 50cm box, step down. Focus on landing softly and exploding upward.',reps:'4 sets × 10',diff:2,xp:20,positions:['striker','defender','goalkeeper']},
+      {id:'ff5',name:'Core Circuit',desc:'Plank 45s → bicycle crunches 20 → leg raises 15 → mountain climbers 30s. Repeat.',reps:'3 rounds',diff:2,xp:20,positions:['striker','defender','midfielder','winger','goalkeeper']},
+      {id:'ff6',name:'Endurance Run',desc:'Continuous jog at 70% effort. Build aerobic base for 90-minute match fitness.',reps:'20 min',diff:2,xp:25,positions:['midfielder','defender','winger','striker']},
+      {id:'ff7',name:'Ronaldo Power Circuit',desc:'Burpees 10, jump squats 15, push-ups 20, tuck jumps 10. Explosive full-body conditioning.',reps:'4 rounds',diff:3,xp:35,positions:['striker','winger','defender','midfielder'],pro:'Ronaldo'},
+    ]
+  },
+  basketball: {
+    shooting: [
+      {id:'bs1',name:'Free Throw Routine',desc:'Step to the line, bounce twice, visualize, shoot. Develop a consistent pre-shot ritual.',reps:'25 free throws',diff:1,xp:15,positions:['point_guard','shooting_guard','small_forward','power_forward','center']},
+      {id:'bs2',name:'Mid-Range Pull-Up',desc:'Dribble to the elbow, pull up for a jumper. Focus on footwork and balance.',reps:'20 shots (10 each elbow)',diff:2,xp:20,positions:['shooting_guard','small_forward','point_guard']},
+      {id:'bs3',name:'Catch-and-Shoot Threes',desc:'Move around the arc. Receive a pass, set feet, and shoot in rhythm. Quick release.',reps:'25 threes (5 spots)',diff:2,xp:25,positions:['shooting_guard','small_forward','point_guard']},
+      {id:'bs4',name:'Step-Back Jumper',desc:'Dribble toward the defender, plant, step back creating space, and rise up for the shot.',reps:'15 attempts',diff:3,xp:30,positions:['shooting_guard','point_guard','small_forward']},
+      {id:'bs5',name:'Floater Game',desc:'Drive into the lane, elevate off one foot, and float the ball over the big man.',reps:'15 floaters',diff:2,xp:25,positions:['point_guard','shooting_guard']},
+      {id:'bs6',name:'Post Moves & Finish',desc:'Back down from the block. Drop step, up-and-under, hook shot. Use both shoulders.',reps:'20 post moves',diff:2,xp:25,positions:['power_forward','center']},
+      {id:'bs7',name:'Mamba Mentality Shooting',desc:'5 spots, 5 shots each. Must hit 4/5 to move on. If you miss, start that spot over. Pure focus.',reps:'Until complete',diff:3,xp:40,positions:['shooting_guard','small_forward'],pro:'Kobe'},
+    ],
+    ballhandling: [
+      {id:'bb1',name:'Stationary Crossovers',desc:'Stand in triple threat. Cross the ball over low and hard. Alternate hands rhythmically.',reps:'50 crosses',diff:1,xp:15,positions:['point_guard','shooting_guard','small_forward']},
+      {id:'bb2',name:'Between the Legs',desc:'Dribble between your legs, alternating forward and back. Keep your head up.',reps:'40 reps',diff:1,xp:15,positions:['point_guard','shooting_guard']},
+      {id:'bb3',name:'Behind the Back',desc:'Wrap the ball behind your back on the move. Practice going both directions.',reps:'30 reps',diff:2,xp:20,positions:['point_guard','shooting_guard']},
+      {id:'bb4',name:'Hesitation Move',desc:'Dribble at speed, hesitate (fake stop), then explode past. Sell the fake with your eyes.',reps:'20 reps',diff:2,xp:25,positions:['point_guard','shooting_guard','small_forward']},
+      {id:'bb5',name:'Speed Dribble Gauntlet',desc:'Full-court dribble at max speed. Crossover at half-court, behind-back at free throw line.',reps:'8 full courts',diff:2,xp:20,positions:['point_guard','shooting_guard']},
+      {id:'bb6',name:'2-Ball Dribbling',desc:'Dribble two balls simultaneously. Alternate, together, and crossover patterns.',reps:'5 min',diff:3,xp:30,positions:['point_guard','shooting_guard']},
+      {id:'bb7',name:'Kyrie Combo Moves',desc:'Chain 3 moves together: crossover → between legs → behind back → finish. Game speed.',reps:'15 combos',diff:3,xp:35,positions:['point_guard','shooting_guard'],pro:'Kyrie Irving'},
+    ],
+    passing: [
+      {id:'bp1',name:'Chest Pass Accuracy',desc:'Pass to a target on the wall from 4m. Hit the same spot 20 times in a row.',reps:'30 passes',diff:1,xp:15,positions:['point_guard','small_forward','power_forward']},
+      {id:'bp2',name:'Bounce Pass Drills',desc:'Practice bounce passes through chair legs or cone gates. Hit the target on the receiver\'s hip.',reps:'25 passes',diff:1,xp:15,positions:['point_guard','center','power_forward']},
+      {id:'bp3',name:'No-Look Feed',desc:'Focus eyes on one target, pass to another. Build peripheral vision and deception.',reps:'15 attempts',diff:3,xp:30,positions:['point_guard','small_forward']},
+      {id:'bp4',name:'Outlet Passing',desc:'Grab rebound, pivot, fire a baseball pass to half court. Accuracy under pressure.',reps:'15 passes',diff:2,xp:20,positions:['center','power_forward']},
+      {id:'bp5',name:'Pick-and-Roll Reads',desc:'Run PnR action. Read the defense: pocket pass, lob, skip, or reject. Decision training.',reps:'20 reps',diff:3,xp:30,positions:['point_guard','shooting_guard']},
+      {id:'bp6',name:'LeBron Court Vision',desc:'3v2 fast break drill. Find the open man with cross-court passes. Full-speed reads.',reps:'10 breaks',diff:3,xp:35,positions:['point_guard','small_forward'],pro:'LeBron James'},
+    ],
+    fitness: [
+      {id:'bf1',name:'Defensive Slides',desc:'Lateral slides between cones 5m apart. Stay low, hands active, don\'t cross feet.',reps:'4 sets × 30s',diff:1,xp:15,positions:['point_guard','shooting_guard','small_forward','power_forward','center']},
+      {id:'bf2',name:'Vertical Jump Training',desc:'Depth jumps, tuck jumps, and single-leg hops. Focus on explosive power.',reps:'3 sets × 8 each',diff:2,xp:25,positions:['shooting_guard','small_forward','power_forward','center']},
+      {id:'bf3',name:'Suicide Sprints',desc:'Sprint to free throw line and back, half court and back, far free throw and back, full court and back.',reps:'5 sets',diff:3,xp:30,positions:['point_guard','shooting_guard','small_forward','power_forward','center']},
+      {id:'bf4',name:'Agility Cone Drills',desc:'Set 4 cones in a square. Sprint, backpedal, shuffle. React to calls for direction changes.',reps:'8 sets',diff:2,xp:20,positions:['point_guard','shooting_guard','small_forward']},
+      {id:'bf5',name:'Core & Stability',desc:'Plank 60s, Russian twists 20, dead bugs 15, hollow hold 30s. Basketball-specific core.',reps:'3 rounds',diff:2,xp:20,positions:['point_guard','shooting_guard','small_forward','power_forward','center']},
+      {id:'bf6',name:'LeBron Iron Circuit',desc:'Deadlifts → box jumps → pull-ups → battle ropes. Elite total-body conditioning.',reps:'4 rounds',diff:3,xp:40,positions:['small_forward','power_forward','center'],pro:'LeBron James'},
+    ]
+  }
+};
+
+const CATEGORIES = {
+  football: [{id:'shooting',label:'Shooting'},{id:'dribbling',label:'Dribbling'},{id:'passing',label:'Passing'},{id:'fitness',label:'Fitness'}],
+  basketball: [{id:'shooting',label:'Shooting'},{id:'ballhandling',label:'Ball Handling'},{id:'passing',label:'Passing'},{id:'fitness',label:'Fitness'}]
+};
+
+const BADGES = [
+  {id:'first_drill',label:'First Steps',icon:'👟',desc:'Complete your first drill',check:s=>s.totalDrills>=1},
+  {id:'ten_drills',label:'Getting Going',icon:'🔥',desc:'Complete 10 drills',check:s=>s.totalDrills>=10},
+  {id:'fifty_drills',label:'Machine',icon:'⚙️',desc:'Complete 50 drills',check:s=>s.totalDrills>=50},
+  {id:'hundred_drills',label:'Centurion',icon:'💯',desc:'Complete 100 drills',check:s=>s.totalDrills>=100},
+  {id:'streak_3',label:'On a Roll',icon:'🎳',desc:'3-day streak',check:s=>s.streak>=3},
+  {id:'streak_7',label:'Week Warrior',icon:'⚔️',desc:'7-day streak',check:s=>s.streak>=7},
+  {id:'streak_14',label:'Two Weeks Strong',icon:'🏋️',desc:'14-day streak',check:s=>s.streak>=14},
+  {id:'streak_30',label:'Monthly Beast',icon:'👑',desc:'30-day streak',check:s=>s.streak>=30},
+  {id:'level_5',label:'Rising Star',icon:'⭐',desc:'Reach Level 5',check:s=>s.level>=5},
+  {id:'level_10',label:'Elite',icon:'💎',desc:'Reach Level 10',check:s=>s.level>=10},
+  {id:'level_20',label:'Legendary',icon:'🏆',desc:'Reach Level 20',check:s=>s.level>=20},
+  {id:'pro_drill',label:'Pro Trainee',icon:'🌟',desc:'Complete a Pro Mode drill',check:s=>s.proCompleted>=1},
+];
+
+const QUOTES = [
+  {text:"I'm not the next Usain Bolt or Michael Phelps. I'm the first Simone Biles.",author:"Simone Biles"},
+  {text:"Hard work beats talent when talent doesn't work hard.",author:"Tim Notke"},
+  {text:"The more difficult the victory, the greater the happiness in winning.",author:"Pelé"},
+  {text:"I've failed over and over again in my life. And that is why I succeed.",author:"Michael Jordan"},
+  {text:"You have to fight to reach your dream. You have to sacrifice and work hard for it.",author:"Lionel Messi"},
+  {text:"Talent without working hard is nothing.",author:"Cristiano Ronaldo"},
+  {text:"I think the most important thing is to not be afraid to fail.",author:"LeBron James"},
+  {text:"The only way to prove you are a good sport is to lose.",author:"Ernie Banks"},
+  {text:"Every champion was once a contender who refused to give up.",author:"Rocky Balboa"},
+  {text:"Excellence is not a singular act, but a habit.",author:"Shaquille O'Neal"},
+  {text:"Don't count the days, make the days count.",author:"Muhammad Ali"},
+  {text:"Your love makes me strong, your hate makes me unstoppable.",author:"Cristiano Ronaldo"},
+];
+
+const LEADERBOARD = [
+  {name:'Marcus T.',xp:12400},{name:'Sophie L.',xp:11200},{name:'Jay R.',xp:9800},
+  {name:'Aisha K.',xp:8500},{name:'Tom W.',xp:7200},{name:'Priya S.',xp:6800},
+  {name:'Carlos M.',xp:5100}
+];
+
+// ============ STATE ============
+localStorage.removeItem('skillLadder');
+let state = defaultState();
+function defaultState(){
+  return {sport:null,position:null,skillLevel:null,goals:[],xp:0,level:1,streak:0,
+    lastTrainDate:null,totalDrills:0,proCompleted:0,completedToday:[],completedAll:[],
+    badges:[],logs:[],dailySeed:todaySeed(),weeklyChallengeSeed:weekSeed()};
+}
+function loadState(){
+  try{const s=localStorage.getItem('skillLadder');return s?JSON.parse(s):defaultState()}
+  catch(e){return defaultState()}
+}
+function saveState(){localStorage.setItem('skillLadder',JSON.stringify(state))}
+function todaySeed(){return new Date().toISOString().slice(0,10)}
+function weekSeed(){const d=new Date();const day=d.getDay();d.setDate(d.getDate()-day);return d.toISOString().slice(0,10)}
+
+// ============ XP & LEVELS ============
+function xpForLevel(lvl){return lvl*120}
+function totalXpForLevel(lvl){let t=0;for(let i=1;i<lvl;i++)t+=xpForLevel(i);return t}
+function currentLevelXp(){return state.xp-totalXpForLevel(state.level)}
+function xpToNext(){return xpForLevel(state.level)}
+function addXp(amount){
+  state.xp+=amount;
+  let leveled=false;
+  while(currentLevelXp()>=xpToNext()){state.level++;leveled=true}
+  saveState();
+  if(leveled) showLevelUp();
+  showXpPopup(amount);
+}
+
+// ============ STREAK ============
+function updateStreak(){
+  const today=todaySeed();
+  if(state.lastTrainDate===today)return;
+  const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);
+  const yStr=yesterday.toISOString().slice(0,10);
+  if(state.lastTrainDate===yStr){state.streak++}
+  else if(state.lastTrainDate!==today){state.streak=1}
+  state.lastTrainDate=today;
+  saveState();
+}
+
+// ============ DAILY PLAN ============
+function getDailyPlan(){
+  const seed=todaySeed();
+  const hash=simpleHash(seed+state.sport+state.position);
+  const cats=CATEGORIES[state.sport];
+  const allDrills=[];
+  cats.forEach(cat=>{
+    const drills=DRILLS[state.sport][cat.id]||[];
+    drills.forEach(d=>{
+      let score=0;
+      if(d.positions.includes(state.position))score+=3;
+      if(state.skillLevel==='beginner'&&d.diff<=2)score+=2;
+      if(state.skillLevel==='intermediate'&&d.diff<=3)score+=2;
+      if(state.skillLevel==='advanced')score+=1;
+      if(state.goals.includes(cat.id)||state.goals.includes('allround'))score+=2;
+      allDrills.push({...d,category:cat.id,score});
+    });
+  });
+  allDrills.sort((a,b)=>b.score-a.score||(simpleHash(a.id+seed)%100)-(simpleHash(b.id+seed)%100));
+  const plan=[];const usedCats=new Set();
+  for(const d of allDrills){
+    if(plan.length>=5)break;
+    if(usedCats.size<cats.length&&usedCats.has(d.category)&&plan.length<4)continue;
+    plan.push(d);usedCats.add(d.category);
+  }
+  return plan;
+}
+
+function getTodayChallenge(){
+  const seed=todaySeed();
+  const hash=simpleHash(seed+'challenge'+state.sport);
+  const cats=CATEGORIES[state.sport];
+  const hardDrills=[];
+  cats.forEach(cat=>{
+    (DRILLS[state.sport][cat.id]||[]).forEach(d=>{
+      if(d.diff>=2)hardDrills.push({...d,category:cat.id});
+    });
+  });
+  return hardDrills[hash%hardDrills.length];
+}
+
+function simpleHash(str){let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0}return Math.abs(h)}
+
+// ============ ONBOARDING ============
+let obStep=0;
+function initOnboarding(){
+  if(state.sport){
+    document.getElementById('onboarding').classList.add('hidden');
+    document.getElementById('appShell').style.display='flex';
+    renderAll();
+    return;
+  }
+  renderObDots();
+  renderSportOptions();
+}
+
+function renderObDots(){
+  const dots=document.getElementById('ob-dots');
+  dots.innerHTML='';
+  for(let i=0;i<5;i++){
+    const d=document.createElement('div');
+    d.className='ob-dot'+(i===obStep?' active':'')+(i<obStep?' done':'');
+    dots.appendChild(d);
+  }
+}
+
+function renderSportOptions(){
+  const c=document.getElementById('sport-options');
+  c.innerHTML=[
+    {id:'football',label:'Football (Soccer)',icon:'⚽',sub:'The beautiful game'},
+    {id:'basketball',label:'Basketball',icon:'🏀',sub:'Hoops & handles'}
+  ].map(s=>`<div class="ob-option" data-val="${s.id}" onclick="selectOb(this,'sport')">
+    <div class="ob-option-icon">${s.icon}</div>
+    <div><div class="ob-option-label">${s.label}</div><div class="ob-option-sub">${s.sub}</div></div>
+  </div>`).join('');
+}
+
+function renderPositionOptions(){
+  const c=document.getElementById('position-options');
+  c.innerHTML=POSITIONS[state.sport].map(p=>`<div class="ob-option" data-val="${p.id}" onclick="selectOb(this,'position')">
+    <div class="ob-option-icon">${p.icon}</div>
+    <div><div class="ob-option-label">${p.label}</div><div class="ob-option-sub">${p.sub}</div></div>
+  </div>`).join('');
+}
+
+function renderLevelOptions(){
+  const c=document.getElementById('level-options');
+  c.innerHTML=LEVELS_DATA.map(l=>`<div class="ob-option" data-val="${l.id}" onclick="selectOb(this,'skillLevel')">
+    <div class="ob-option-icon">${l.icon}</div>
+    <div><div class="ob-option-label">${l.label}</div><div class="ob-option-sub">${l.sub}</div></div>
+  </div>`).join('');
+}
+
+function renderGoalOptions(){
+  const c=document.getElementById('goal-options');
+  c.innerHTML=GOALS.map(g=>`<div class="ob-goal" data-val="${g.id}" onclick="toggleGoal(this)">
+    <div class="ob-goal-icon">${g.icon}</div>
+    <div class="ob-goal-label">${g.label}</div>
+  </div>`).join('');
+}
+
+function selectOb(el,field){
+  el.parentElement.querySelectorAll('.ob-option').forEach(o=>o.classList.remove('selected'));
+  el.classList.add('selected');
+  state[field]=el.dataset.val;
+  const btn=document.getElementById('btn-step'+(obStep));
+  if(btn)btn.disabled=false;
+}
+
+function toggleGoal(el){
+  el.classList.toggle('selected');
+  const goals=[];
+  document.querySelectorAll('#goal-options .ob-goal.selected').forEach(g=>goals.push(g.dataset.val));
+  state.goals=goals;
+}
+
+function nextStep(){
+  obStep++;
+  document.querySelectorAll('.ob-step').forEach(s=>s.classList.remove('active'));
+  const next=document.querySelector(`.ob-step[data-step="${obStep}"]`);
+  if(next)next.classList.add('active');
+  renderObDots();
+  if(obStep===2)renderPositionOptions();
+  if(obStep===3)renderLevelOptions();
+  if(obStep===4)renderGoalOptions();
+}
+
+function finishOnboarding(){
+  if(state.goals.length===0)state.goals=['allround'];
+  state.dailySeed=todaySeed();
+  saveState();
+  document.getElementById('onboarding').classList.add('hidden');
+  document.getElementById('appShell').style.display='flex';
+  renderAll();
+}
+
+// ============ NAVIGATION ============
+function switchTab(tab){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===tab));
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+tab).classList.add('active');
+  document.getElementById('mainContent').scrollTop=0;
+  if(tab==='progress')renderProgressCharts();
+}
+
+// ============ RENDER ============
+function renderAll(){
+  if(state.dailySeed!==todaySeed()){state.completedToday=[];state.dailySeed=todaySeed();saveState()}
+  renderDashboard();renderTrain();renderProgress();renderProfile();
+}
+
+function renderDashboard(){
+  const el=document.getElementById('screen-dashboard');
+  const plan=getDailyPlan();
+  const challenge=getTodayChallenge();
+  const quote=QUOTES[simpleHash(todaySeed())%QUOTES.length];
+  const planComplete=plan.filter(d=>state.completedToday.includes(d.id)).length;
+  const weekDrills=state.logs.filter(l=>{const d=new Date(l.date);const now=new Date();const diff=(now-d)/(1000*60*60*24);return diff<=7}).length;
+
+  el.innerHTML=`
+    <div class="dash-header">
+      <div class="dash-greeting">Welcome back</div>
+      <div class="dash-name">${state.sport==='football'?'⚽':'🏀'} ${POSITIONS[state.sport].find(p=>p.id===state.position)?.label||'Player'}</div>
+    </div>
+    <div class="level-card">
+      <div class="level-top">
+        <div class="level-badge">
+          <div class="level-num">${state.level}</div>
+          <div><div class="level-label">Level</div></div>
+        </div>
+        <div class="streak-badge">🔥 ${state.streak} day${state.streak!==1?'s':''}</div>
+      </div>
+      <div class="xp-bar-wrap">
+        <div class="xp-info"><span>${currentLevelXp()} / ${xpToNext()} XP</span><span>Level ${state.level+1}</span></div>
+        <div class="xp-bar"><div class="xp-fill" style="width:${Math.min(100,(currentLevelXp()/xpToNext())*100)}%"></div></div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-value">${state.totalDrills}</div><div class="stat-label">Total Drills</div></div>
+      <div class="stat-card"><div class="stat-value blue">${weekDrills}</div><div class="stat-label">This Week</div></div>
+      <div class="stat-card"><div class="stat-value pink">${planComplete}/${plan.length}</div><div class="stat-label">Today</div></div>
+    </div>
+    <div class="challenge-card" onclick="openDrillModal('${challenge.id}','${challenge.category}')">
+      <div class="challenge-tag">⚡ Today's Challenge</div>
+      <div class="challenge-name">${challenge.name}</div>
+      <div class="challenge-desc">${challenge.desc.slice(0,80)}...</div>
+      <div class="challenge-meta">
+        <span>${challenge.reps}</span>
+        <span class="challenge-xp">+${Math.round(challenge.xp*1.5)} XP</span>
+      </div>
+    </div>
+    <div class="section-header">
+      <div class="section-title">Today's Plan</div>
+      <span class="section-link" onclick="switchTab('train')">See All →</span>
+    </div>
+    <div class="drill-list">
+      ${plan.map(d=>`
+        <div class="drill-item ${state.completedToday.includes(d.id)?'completed':''}" onclick="openDrillModal('${d.id}','${d.category}')">
+          <div class="drill-check">${state.completedToday.includes(d.id)?'':''}${state.completedToday.includes(d.id)?'<span style="color:#000;font-size:0.7rem;font-weight:900">✓</span>':''}</div>
+          <div class="drill-info">
+            <div class="drill-name">${d.name}</div>
+            <div class="drill-meta-row">
+              <span>${d.reps}</span>
+              <span class="diff-dots">${Array(3).fill(0).map((_,i)=>`<span class="diff-dot${i<d.diff?' filled':''}"></span>`).join('')}</span>
+            </div>
+          </div>
+          <div class="drill-xp-badge">+${d.xp}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="quote-card">
+      "${quote.text}"
+      <span class="quote-author">— ${quote.author}</span>
+    </div>
+  `;
+}
+
+let trainCategory=null;
+function renderTrain(){
+  const el=document.getElementById('screen-train');
+  const cats=CATEGORIES[state.sport];
+  if(!trainCategory)trainCategory=cats[0].id;
+  const drills=DRILLS[state.sport][trainCategory]||[];
+
+  el.innerHTML=`
+    <div class="section-header" style="margin-bottom:16px">
+      <div class="section-title">Training Drills</div>
+    </div>
+    <div class="category-tabs">
+      ${cats.map(c=>`<button class="cat-tab ${c.id===trainCategory?'active':''}" onclick="setTrainCat('${c.id}')">${c.label}</button>`).join('')}
+      <button class="cat-tab ${trainCategory==='pro'?'active':''}" onclick="setTrainCat('pro')">⭐ Pro Mode</button>
+    </div>
+    <div class="drill-grid">
+      ${trainCategory==='pro'?renderProDrills():drills.map(d=>`
+        <div class="drill-card ${state.completedToday.includes(d.id)?'completed':''}" id="dc-${d.id}">
+          <div class="drill-card-header" onclick="toggleDrillCard('${d.id}')">
+            <div class="drill-card-left">
+              <div class="drill-card-name">${d.name}${d.pro?` <span class="pro-badge">⭐ ${d.pro}</span>`:''}</div>
+              <div class="drill-card-target">${d.reps} · Difficulty ${d.diff}/3 · +${d.xp} XP</div>
+            </div>
+            <div class="drill-xp-badge">+${d.xp}</div>
+          </div>
+          <div class="drill-card-body">
+            <div class="drill-card-instructions">${d.desc}</div>
+            <div class="drill-card-actions">
+              ${state.completedToday.includes(d.id)?
+                '<button class="btn-secondary" style="flex:1;opacity:.5" disabled>Completed ✓</button>':
+                `<button class="btn-primary" onclick="completeDrill('${d.id}',${d.xp},'${trainCategory}')">Complete Drill</button>`}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderProDrills(){
+  const allDrills=[];
+  const cats=CATEGORIES[state.sport];
+  cats.forEach(cat=>{
+    (DRILLS[state.sport][cat.id]||[]).forEach(d=>{
+      if(d.pro)allDrills.push({...d,category:cat.id});
+    });
+  });
+  if(allDrills.length===0)return '<div style="text-align:center;color:var(--text-mid);padding:40px 0">No pro drills for this sport yet</div>';
+  return allDrills.map(d=>`
+    <div class="drill-card" id="dc-${d.id}">
+      <div class="drill-card-header" onclick="toggleDrillCard('${d.id}')">
+        <div class="drill-card-left">
+          <div class="drill-card-name">${d.name}</div>
+          <div class="pro-badge">⭐ Inspired by ${d.pro}</div>
+          <div class="drill-card-target" style="margin-top:4px">${d.reps} · Difficulty ${d.diff}/3 · +${Math.round(d.xp*1.5)} XP</div>
+        </div>
+        <div class="drill-xp-badge" style="color:var(--accent4)">+${Math.round(d.xp*1.5)}</div>
+      </div>
+      <div class="drill-card-body">
+        <div class="drill-card-instructions">${d.desc}</div>
+        <div class="drill-card-actions">
+          ${state.completedToday.includes(d.id)?
+            '<button class="btn-secondary" style="flex:1;opacity:.5" disabled>Completed ✓</button>':
+            `<button class="btn-primary" onclick="completeDrill('${d.id}',${Math.round(d.xp*1.5)},'${d.category}',true)">Complete Drill</button>`}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setTrainCat(cat){trainCategory=cat;renderTrain()}
+function toggleDrillCard(id){document.getElementById('dc-'+id)?.classList.toggle('expanded')}
+
+function renderProgress(){
+  const el=document.getElementById('screen-progress');
+  el.innerHTML=`
+    <div class="section-header"><div class="section-title">Progress Tracking</div></div>
+    <div class="log-form">
+      <h3>Log Training Results</h3>
+      <div class="log-row">
+        <div><label>Shots Scored</label><input type="number" id="logScored" min="0" placeholder="0"></div>
+        <div><label>Shots Attempted</label><input type="number" id="logAttempted" min="0" placeholder="0"></div>
+      </div>
+      <div class="log-row">
+        <div><label>Sprint Time (sec)</label><input type="number" id="logSprint" min="0" step="0.1" placeholder="0.0"></div>
+        <div><label>Training Mins</label><input type="number" id="logMins" min="0" placeholder="0"></div>
+      </div>
+      <button class="btn-primary log-btn" onclick="logResults()">Save Log Entry</button>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">XP Progress (Last 14 Days)</div>
+      <div class="chart-wrap"><canvas id="chartXp"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">Shooting Accuracy</div>
+      <div class="chart-wrap"><canvas id="chartShots"></canvas></div>
+    </div>
+    <div class="chart-container">
+      <div class="chart-title">Training Volume</div>
+      <div class="chart-wrap"><canvas id="chartVolume"></canvas></div>
+    </div>
+  `;
+  setTimeout(renderProgressCharts,50);
+}
+
+let charts={};
+function renderProgressCharts(){
+  Object.values(charts).forEach(c=>{if(c&&c.destroy)c.destroy()});
+  charts={};
+  const last14=[];
+  for(let i=13;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    last14.push(d.toISOString().slice(0,10));
+  }
+  const labels=last14.map(d=>{const dt=new Date(d);return dt.toLocaleDateString('en',{month:'short',day:'numeric'})});
+
+  // XP chart
+  const xpData=last14.map(date=>{
+    return state.logs.filter(l=>l.date===date).reduce((s,l)=>s+(l.xpEarned||0),0);
+  });
+  const xpCanvas=document.getElementById('chartXp');
+  if(xpCanvas){
+    charts.xp=new Chart(xpCanvas,{type:'bar',data:{labels,datasets:[{
+      label:'XP Earned',data:xpData,backgroundColor:'rgba(0,255,136,0.3)',
+      borderColor:'#00ff88',borderWidth:1,borderRadius:4
+    }]},options:chartOpts('XP')});
+  }
+
+  // Shots chart
+  const shotData=last14.map(date=>{
+    const dayLogs=state.logs.filter(l=>l.date===date&&l.attempted>0);
+    if(dayLogs.length===0)return null;
+    const scored=dayLogs.reduce((s,l)=>s+l.scored,0);
+    const attempted=dayLogs.reduce((s,l)=>s+l.attempted,0);
+    return attempted>0?Math.round((scored/attempted)*100):0;
+  });
+  const shotCanvas=document.getElementById('chartShots');
+  if(shotCanvas){
+    charts.shots=new Chart(shotCanvas,{type:'line',data:{labels,datasets:[{
+      label:'Accuracy %',data:shotData,borderColor:'#00b8ff',backgroundColor:'rgba(0,184,255,0.1)',
+      tension:0.3,fill:true,pointRadius:3,pointBackgroundColor:'#00b8ff',spanGaps:true
+    }]},options:chartOpts('%')});
+  }
+
+  // Volume chart
+  const volData=last14.map(date=>{
+    return state.logs.filter(l=>l.date===date).reduce((s,l)=>s+(l.mins||0),0);
+  });
+  const volCanvas=document.getElementById('chartVolume');
+  if(volCanvas){
+    charts.vol=new Chart(volCanvas,{type:'bar',data:{labels,datasets:[{
+      label:'Minutes',data:volData,backgroundColor:'rgba(168,85,247,0.3)',
+      borderColor:'#a855f7',borderWidth:1,borderRadius:4
+    }]},options:chartOpts('min')});
+  }
+}
+
+function chartOpts(unit){
+  return {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#555577',font:{size:10},maxRotation:45}},
+    y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#555577',font:{size:10},callback:v=>v+' '+unit},beginAtZero:true}}};
+}
+
+function renderProfile(){
+  const el=document.getElementById('screen-profile');
+  const earnedBadges=BADGES.filter(b=>b.check(state));
+  const initial=(state.position||'P')[0].toUpperCase();
+
+  // Insert user into leaderboard
+  const lb=[...LEADERBOARD,{name:'You',xp:state.xp}].sort((a,b)=>b.xp-a.xp);
+
+  el.innerHTML=`
+    <div class="profile-header">
+      <div class="profile-avatar">${initial}</div>
+      <div class="profile-name">Level ${state.level} ${POSITIONS[state.sport]?.find(p=>p.id===state.position)?.label||''}</div>
+      <div class="profile-sport">${state.sport} · ${state.skillLevel} · ${state.xp} Total XP</div>
+    </div>
+    <div class="section-header"><div class="section-title">Badges (${earnedBadges.length}/${BADGES.length})</div></div>
+    <div class="badges-grid">
+      ${BADGES.map(b=>`
+        <div class="badge-item ${b.check(state)?'earned':''}">
+          <div class="badge-icon">${b.icon}</div>
+          <div class="badge-label">${b.label}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="section-header"><div class="section-title">Leaderboard</div></div>
+    <div class="leaderboard">
+      ${lb.slice(0,8).map((p,i)=>`
+        <div class="lb-row ${p.name==='You'?'lb-you':''}">
+          <div class="lb-rank">${i+1}</div>
+          <div class="lb-name">${p.name}</div>
+          <div class="lb-xp">${p.xp.toLocaleString()} XP</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="settings-section" style="margin-top:24px">
+      <div class="settings-title">Settings</div>
+      <button class="settings-btn" onclick="resetProfile()">Reset Profile & Start Over</button>
+    </div>
+  `;
+}
+
+// ============ ACTIONS ============
+function completeDrill(id,xp,category,isPro=false){
+  if(state.completedToday.includes(id))return;
+  state.completedToday.push(id);
+  if(!state.completedAll.includes(id))state.completedAll.push(id);
+  state.totalDrills++;
+  if(isPro)state.proCompleted++;
+  state.logs.push({date:todaySeed(),drillId:id,category,xpEarned:xp,scored:0,attempted:0,sprint:0,mins:10});
+  updateStreak();
+  addXp(xp);
+  checkBadges();
+  renderAll();
+}
+
+function logResults(){
+  const scored=parseInt(document.getElementById('logScored')?.value)||0;
+  const attempted=parseInt(document.getElementById('logAttempted')?.value)||0;
+  const sprint=parseFloat(document.getElementById('logSprint')?.value)||0;
+  const mins=parseInt(document.getElementById('logMins')?.value)||0;
+  if(scored===0&&attempted===0&&sprint===0&&mins===0)return;
+  state.logs.push({date:todaySeed(),drillId:'manual',category:'manual',xpEarned:10,scored,attempted,sprint,mins});
+  addXp(10);
+  updateStreak();
+  saveState();
+  renderProgress();
+  showXpPopup(10);
+}
+
+function checkBadges(){
+  BADGES.forEach(b=>{
+    if(b.check(state)&&!state.badges.includes(b.id)){
+      state.badges.push(b.id);
+    }
+  });
+  saveState();
+}
+
+function openDrillModal(id,category){
+  let drill=null;
+  const cats=CATEGORIES[state.sport];
+  for(const cat of cats){
+    const found=(DRILLS[state.sport][cat.id]||[]).find(d=>d.id===id);
+    if(found){drill={...found,category:cat.id};break}
+  }
+  if(!drill)return;
+  const modal=document.getElementById('drillModal');
+  const content=document.getElementById('drillModalContent');
+  const isChallenge=getTodayChallenge().id===id;
+  const xpVal=isChallenge?Math.round(drill.xp*1.5):drill.xp;
+  content.innerHTML=`
+    <button class="modal-close" onclick="closeDrillModal()">✕</button>
+    ${isChallenge?'<div class="challenge-tag" style="margin-bottom:8px">⚡ Today\'s Challenge</div>':''}
+    ${drill.pro?`<div class="pro-badge" style="margin-bottom:8px">⭐ Inspired by ${drill.pro}</div>`:''}
+    <h2 style="font-size:1.3rem;font-weight:800;margin-bottom:6px">${drill.name}</h2>
+    <div style="display:flex;gap:16px;font-size:0.82rem;color:var(--text-mid);margin-bottom:16px">
+      <span>${drill.reps}</span>
+      <span>Difficulty ${drill.diff}/3</span>
+      <span style="color:var(--accent);font-weight:700">+${xpVal} XP</span>
+    </div>
+    <div style="font-size:0.92rem;line-height:1.7;color:var(--text-mid);margin-bottom:24px">${drill.desc}</div>
+    <div style="display:flex;gap:8px">
+      ${state.completedToday.includes(id)?
+        '<button class="btn-secondary" style="flex:1;opacity:.5" disabled>Completed ✓</button>':
+        `<button class="btn-primary" style="flex:1" onclick="completeDrill('${id}',${xpVal},'${drill.category}',${!!drill.pro});closeDrillModal()">Complete Drill</button>`}
+      <button class="btn-secondary" onclick="closeDrillModal()">Close</button>
+    </div>
+  `;
+  modal.classList.add('open');
+}
+function closeDrillModal(){document.getElementById('drillModal').classList.remove('open')}
+
+function showXpPopup(amount){
+  const el=document.createElement('div');
+  el.className='xp-popup';
+  el.textContent=`+${amount} XP`;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),900);
+}
+
+function showLevelUp(){
+  const overlay=document.getElementById('levelUpOverlay');
+  document.getElementById('levelUpText').textContent=`LEVEL ${state.level}`;
+  overlay.classList.add('show');
+}
+function closeLevelUp(){document.getElementById('levelUpOverlay').classList.remove('show')}
+
+function resetProfile(){
+  if(!confirm('Reset all progress? This cannot be undone.'))return;
+  localStorage.removeItem('skillLadder');
+  state=defaultState();
+  location.reload();
+}
+
+// Click outside modal
+document.getElementById('drillModal').addEventListener('click',function(e){
+  if(e.target===this)closeDrillModal();
+});
+
+// Init
+initOnboarding();
+</script>
+</body>
+</html>
